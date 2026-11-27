@@ -1,0 +1,13 @@
+[package]
+name = "formcore"
+version = "0.0.1"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/techton7/formcore"
+authors = ["Techton <contact@techton.io>"]
+description = "Pure Rust, UI- and runtime-agnostic headless form state machine, typed field paths, raw draft parse blockers, and validation engine."
+readme = "README.md"
+keywords = ["form", "validation", "headless", "no-std", "state-machine"]
+categories = ["gui", "web-programming", "data-structures", "no-std"]
+
+[dependencies]
