@@ -1,0 +1,5 @@
+error: duplicate rendered field name `firstName` for fields `first_name` and `other`
+ --> tests/ui/fail_duplicate_name.rs:7:19
+  |
+7 |     #[form(name = "firstName")]
+  |                   ^^^^^^^^^^^

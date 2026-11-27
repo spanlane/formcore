@@ -1,0 +1,16 @@
+[package]
+name = "formcore-garde"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Renderer-agnostic garde 0.23 validation adapter for formcore with NoKey normalization, structural Path::eq soundness, and arbitrary-depth collection resolution."
+
+[dependencies]
+formcore = { path = "../..", version = "0.1.0" }
+garde = { version = "0.23", default-features = false }
+
+[dev-dependencies]
+formcore-derive = { path = "../formcore-derive" }
+garde = { version = "0.23", features = ["derive", "email"] }

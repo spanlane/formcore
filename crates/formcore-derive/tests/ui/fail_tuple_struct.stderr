@@ -1,0 +1,5 @@
+error: #[derive(Form)] supports named structs only; tuple structs are not supported
+ --> tests/ui/fail_tuple_struct.rs:4:17
+  |
+4 | struct TupleForm(String, u32);
+  |                 ^^^^^^^^^^^^^

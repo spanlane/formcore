@@ -1,13 +1,51 @@
-[package]
-name = "formcore"
-version = "0.0.1"
+[workspace]
+members = [
+    ".",
+    "crates/formcore-derive",
+    "crates/formcore-garde",
+]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/techton7/formcore"
 authors = ["Techton <contact@techton.io>"]
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 3
+debug = false
+
+[package]
+name = "formcore"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
 description = "Pure Rust, UI- and runtime-agnostic headless form state machine, typed field paths, raw draft parse blockers, and validation engine."
 readme = "README.md"
 keywords = ["form", "validation", "headless", "no-std", "state-machine"]
 categories = ["gui", "web-programming", "data-structures", "no-std"]
+autotests = false
+
+[features]
+default = ["std"]
+std = ["serde?/std"]
+serde = ["dep:serde"]
 
 [dependencies]
+serde = { version = "1.0", default-features = false, features = ["alloc", "derive"], optional = true }
+
+[dev-dependencies]
+formcore-derive = { path = "crates/formcore-derive" }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[[test]]
+name = "all"
+path = "tests/all.rs"

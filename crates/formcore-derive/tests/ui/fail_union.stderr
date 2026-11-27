@@ -1,0 +1,5 @@
+error: #[derive(Form)] supports named structs only; unions are not supported
+ --> tests/ui/fail_union.rs:4:1
+  |
+4 | union UnionForm {
+  | ^^^^^

@@ -1,0 +1,5 @@
+error: #[derive(Form)] supports named structs only; enums are not supported
+ --> tests/ui/fail_enum.rs:4:1
+  |
+4 | enum NotAStruct {
+  | ^^^^

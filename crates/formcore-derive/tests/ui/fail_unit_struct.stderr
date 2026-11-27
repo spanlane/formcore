@@ -1,0 +1,5 @@
+error: #[derive(Form)] supports named structs only; unit structs are not supported
+ --> tests/ui/fail_unit_struct.rs:4:8
+  |
+4 | struct UnitForm;
+  |        ^^^^^^^^
