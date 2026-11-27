@@ -621,31 +621,7 @@ impl<M, Item> CollectionPath<M, Item> for ItemPath<M, Vec<Item>> {
         initial: &'a M,
         collections: &CollectionRegistry,
     ) -> Option<&'a Vec<Item>> {
-        // Resolve against baseline addressing if all ancestor items are surviving baseline items.
-        let mut baseline_registry = CollectionRegistry::new();
-        for (col_key, state) in collections.entries() {
-            if state.is_baseline {
-                let ids: Vec<CollectionItemId> = state
-                    .baseline_ids
-                    .iter()
-                    .map(|slot| slot.unwrap_or(CollectionItemId::new(0)))
-                    .collect();
-                // Populate matching indices in temporary lookup view if baseline item survived.
-                baseline_registry.restore_from_snapshot(
-                    collections.next_item_id(),
-                    [(
-                        col_key.clone(),
-                        crate::store::CollectionState {
-                            live_ids: ids,
-                            baseline_ids: Vec::new(),
-                            is_baseline: true,
-                        },
-                    )]
-                    .into_iter()
-                    .collect(),
-                );
-            }
-        }
+        let baseline_registry = collections.baseline_snapshot_registry();
         self.get(initial, &baseline_registry)
     }
 }

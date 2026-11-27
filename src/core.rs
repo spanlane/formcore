@@ -216,29 +216,7 @@ impl<M, E> FormCore<M, E> {
         let Some(current) = path.get(&self.store.values, &self.store.collections) else {
             return false;
         };
-        let mut baseline_registry = CollectionRegistry::new();
-        for (col_key, state) in self.store.collections.entries() {
-            if state.is_baseline {
-                let ids: Vec<CollectionItemId> = state
-                    .baseline_ids
-                    .iter()
-                    .map(|slot| slot.unwrap_or(CollectionItemId::new(0)))
-                    .collect();
-                baseline_registry.restore_from_snapshot(
-                    self.store.collections.next_item_id(),
-                    [(
-                        col_key.clone(),
-                        crate::store::CollectionState {
-                            live_ids: ids,
-                            baseline_ids: Vec::new(),
-                            is_baseline: true,
-                        },
-                    )]
-                    .into_iter()
-                    .collect(),
-                );
-            }
-        }
+        let baseline_registry = self.store.collections.baseline_snapshot_registry();
         match path.get(&self.store.initial_values, &baseline_registry) {
             Some(initial) => current != initial,
             None => true,
@@ -1520,13 +1498,14 @@ impl<M, E> FormCore<M, E> {
             }
         }
 
-        // Source-aware auto-clearing: clear FieldSync, field-targeted FormSync/Submit/Server,
-        // Parse on target, collapse FormSync status to Unknown, cancel stale FieldAsync/FormAsync.
-        // Preserve ErrorSource::Manual!
+        // Source-aware auto-clearing: clear FieldSync, FieldAsync, field-targeted
+        // FormSync/Submit/Server, Parse on target, collapse FormSync status to Unknown,
+        // cancel stale FieldAsync/FormAsync. Preserve ErrorSource::Manual!
         let target_key = ValidationTarget::Field(target.clone());
         let mut errors_cleared = false;
         for src in [
             ErrorSource::FieldSync,
+            ErrorSource::FieldAsync,
             ErrorSource::FormSync,
             ErrorSource::Submit,
             ErrorSource::Server,

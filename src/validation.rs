@@ -398,6 +398,14 @@ impl<E> ErrorMap<E> {
         })
     }
 
+    /// Returns `true` if any target (form or field) has a synchronous validation error
+    /// (`FieldSync` or `FormSync`).
+    pub fn has_any_sync_error(&self) -> bool {
+        self.entries.iter().any(|((_, s, _), errs)| {
+            matches!(s, ErrorSource::FieldSync | ErrorSource::FormSync) && !errs.is_empty()
+        })
+    }
+
     /// Returns `true` if any error exists anywhere in the form.
     pub fn has_any_errors(&self) -> bool {
         self.entries.values().any(|errs| !errs.is_empty())
@@ -948,14 +956,7 @@ impl<M, E> ValidationEngine<M, E> {
             };
             let has_sync_failure = match &target {
                 ValidationTarget::Field(_) => self.target_has_sync_error(&target),
-                ValidationTarget::Form => {
-                    self.target_has_sync_error(&ValidationTarget::Form)
-                        || self
-                            .errors
-                            .non_parse_error_counts()
-                            .1
-                            > 0
-                }
+                ValidationTarget::Form => self.errors.has_any_sync_error(),
             };
 
             if is_parse_blocked || (has_sync_failure && !async_always) {

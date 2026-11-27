@@ -205,3 +205,134 @@ fn fm_fc_01_three_level_nesting_dirty_isolation_cascade_cleanup_and_non_reuse() 
     assert_ne!(reinit_ids[0], id2);
     assert_ne!(reinit_ids[0], id3);
 }
+
+#[derive(Clone, Debug, Default, PartialEq, Form)]
+struct NoteItem {
+    text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Form)]
+struct MultiCollectionForm {
+    items: Vec<OrderItem>,
+    notes: Vec<NoteItem>,
+}
+
+#[test]
+fn regression_multi_collection_baseline_reset_and_item_dirty() {
+    let initial = MultiCollectionForm {
+        items: vec![
+            OrderItem {
+                sku: "SKU-1".into(),
+                sub: vec![SubGroup {
+                    title: "Sub-1".into(),
+                    tags: vec![Tag { label: "t1".into() }],
+                }],
+            },
+            OrderItem {
+                sku: "SKU-2".into(),
+                sub: vec![],
+            },
+        ],
+        notes: vec![NoteItem {
+            text: "initial note".into(),
+        }],
+    };
+
+    let mut form = FormCore::new(initial);
+
+    // Track 3+ baseline collections simultaneously (`items`, `notes`, `items[id1].sub`,
+    // `items[id1].sub[id2].tags`).
+    let item_ids = form
+        .track_collection(&MultiCollectionForm::fields().items())
+        .expect("items tracked");
+    let id1 = item_ids[0];
+    let id2 = item_ids[1];
+
+    let note_ids = form
+        .track_collection(&MultiCollectionForm::fields().notes())
+        .expect("notes tracked");
+    let n1 = note_ids[0];
+
+    let sub_col = MultiCollectionForm::fields()
+        .items()
+        .item(id1)
+        .join(OrderItem::fields().sub());
+    let sub_ids = form.track_collection(&sub_col).expect("sub tracked");
+    let s1 = sub_ids[0];
+
+    let tags_col = sub_col.item(s1).join(SubGroup::fields().tags());
+    let tag_ids = form.track_collection(&tags_col).expect("tags tracked");
+    let t1 = tag_ids[0];
+
+    // Nested baseline collections must all be marked `is_baseline == true` (regression for
+    // `restore_from_snapshot` loop wipe).
+    assert!(form.collections().get(sub_col.identity()).unwrap().is_baseline);
+    assert!(form.collections().get(tags_col.identity()).unwrap().is_baseline);
+
+    let sub_title = sub_col.item(s1).join(SubGroup::fields().title());
+    let tag_label = tags_col.item(t1).join(Tag::fields().label());
+    let note_text = MultiCollectionForm::fields()
+        .notes()
+        .item(n1)
+        .join(NoteItem::fields().text());
+
+    // Initially clean across all baseline collections.
+    assert!(!form.is_item_field_dirty(&sub_title));
+    assert!(!form.is_item_field_dirty(&tag_label));
+    assert!(!form.is_item_field_dirty(&note_text));
+
+    // Edit nested item field and reorder outer items; dirty tracks accurately and reverts cleanly.
+    let _ = form
+        .collection_swap(&MultiCollectionForm::fields().items(), id1, id2)
+        .expect("swap");
+    let _ = form
+        .set_item_field(&tag_label, "t1-edited".into())
+        .expect("edit tag");
+    let _ = form
+        .set_item_field(&note_text, "edited note".into())
+        .expect("edit note");
+    assert!(form.is_item_field_dirty(&tag_label));
+    assert!(form.is_item_field_dirty(&note_text));
+    assert!(!form.is_item_field_dirty(&sub_title));
+
+    // Reverting leaf back to baseline makes `is_item_field_dirty` return false despite multiple
+    // baseline collections and reordered outer rows.
+    let _ = form
+        .set_item_field(&tag_label, "t1".into())
+        .expect("revert tag");
+    assert!(!form.is_item_field_dirty(&tag_label));
+
+    // Edit again and append a non-baseline row, then `reset()` surviving baseline collections.
+    let _ = form
+        .set_item_field(&sub_title, "Sub-1-changed".into())
+        .expect("edit sub_title");
+    let (extra_id, _) = form
+        .collection_append(&MultiCollectionForm::fields().items(), OrderItem::default())
+        .expect("append extra");
+
+    let _ = form.reset();
+
+    // Surviving baseline IDs are preserved in baseline order across all nested collections.
+    assert_eq!(
+        form.collection_ids(&MultiCollectionForm::fields().items()),
+        Some(&[id1, id2][..])
+    );
+    assert_eq!(
+        form.collection_ids(&MultiCollectionForm::fields().notes()),
+        Some(&[n1][..])
+    );
+    assert_eq!(form.collection_ids(&sub_col), Some(&[s1][..]));
+    assert_eq!(form.collection_ids(&tags_col), Some(&[t1][..]));
+    assert!(form.collections().is_retired(extra_id));
+
+    assert_eq!(form.item_value(&sub_title).map(String::as_str), Some("Sub-1"));
+    assert_eq!(form.item_value(&tag_label).map(String::as_str), Some("t1"));
+    assert_eq!(
+        form.item_value(&note_text).map(String::as_str),
+        Some("initial note")
+    );
+    assert!(!form.is_item_field_dirty(&sub_title));
+    assert!(!form.is_item_field_dirty(&tag_label));
+    assert!(!form.is_item_field_dirty(&note_text));
+    assert!(!form.is_dirty());
+}

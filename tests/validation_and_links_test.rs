@@ -280,3 +280,121 @@ fn fm_fc_04_error_source_isolation_and_sync_before_async_short_circuit() {
         vec![&"keep manual".to_string()]
     );
 }
+
+#[test]
+fn regression_stale_field_async_error_cleared_on_edit() {
+    let mut form = FormCore::new(AccountForm {
+        a: "taken".into(),
+        b: "".into(),
+        c: "".into(),
+    });
+    let a_path = AccountForm::fields().a();
+    let a_id = a_path.identity().clone();
+    let a_target = ValidationTarget::Field(a_id.clone());
+
+    // Register a BLUR-only async validator AND a CHANGE sync validator.
+    form.register_sync_field_validator(a_path.clone(), ValidationTrigger::CHANGE, |val, _| {
+        if val.is_empty() {
+            vec!["required".to_string()]
+        } else {
+            vec![]
+        }
+    });
+    let blur_async = form.register_async_field_validator(
+        a_id.clone(),
+        ValidationTrigger::BLUR,
+        0,
+        false,
+    );
+
+    // Blur triggers async validation and produces a completed FieldAsync error.
+    let blur_fx = form.blur_field(&a_id);
+    let token = blur_fx
+        .effects
+        .iter()
+        .find_map(|e| match e {
+            FormEffect::ScheduleAsyncValidation { token, .. }
+                if token.validator_id == blur_async =>
+            {
+                Some(*token)
+            }
+            _ => None,
+        })
+        .expect("blur async scheduled");
+    let _ = form.begin_async_validation(token).expect("begin");
+    let _ = form.complete_async_validation(
+        token,
+        vec![(a_target.clone(), "already taken".to_string())],
+    );
+    assert_eq!(
+        form.errors_for_source(&a_target, ErrorSource::FieldAsync),
+        vec![&"already taken".to_string()]
+    );
+
+    // Add a Manual error too to ensure it is still preserved.
+    let _ = form.set_error(a_target.clone(), ErrorSource::Manual, "manual-sticky".into());
+
+    // Editing `a` to "" fails sync validation (and BLUR-only async does not rerun);
+    // the stale completed FieldAsync error MUST be cleared while Manual remains.
+    let _ = form.set_field(&a_path, "".into());
+    assert!(
+        form.errors_for_source(&a_target, ErrorSource::FieldAsync)
+            .is_empty(),
+        "stale FieldAsync error must be cleared on value edit"
+    );
+    assert_eq!(
+        form.errors_for_source(&a_target, ErrorSource::FieldSync),
+        vec![&"required".to_string()]
+    );
+    assert_eq!(
+        form.errors_for_source(&a_target, ErrorSource::Manual),
+        vec![&"manual-sticky".to_string()]
+    );
+}
+
+#[test]
+fn regression_form_async_not_short_circuited_by_manual_submit_or_server_errors() {
+    let mut form = FormCore::new(AccountForm {
+        a: "ok".into(),
+        b: "ok".into(),
+        c: "".into(),
+    });
+    let a_path = AccountForm::fields().a();
+    let b_path = AccountForm::fields().b();
+    let b_target = ValidationTarget::Field(b_path.identity().clone());
+
+    form.register_sync_field_validator(a_path.clone(), ValidationTrigger::CHANGE, |val, _| {
+        if val == "sync-bad" {
+            vec!["sync failed".to_string()]
+        } else {
+            vec![]
+        }
+    });
+    let form_async = form.register_async_form_validator(ValidationTrigger::CHANGE, 50, false);
+
+    // Seed Manual, Submit, and Server errors on sibling field `b` (no sync errors anywhere).
+    let _ = form.set_error(b_target.clone(), ErrorSource::Manual, "manual".into());
+    let _ = form.set_error(b_target.clone(), ErrorSource::Submit, "submit".into());
+    let _ = form.set_error(b_target.clone(), ErrorSource::Server, "server".into());
+
+    // Editing `a` to a sync-valid value MUST still schedule the non-`async_always` form async validator.
+    let fx_valid = form.set_field(&a_path, "still-ok".into());
+    assert!(
+        fx_valid.effects.iter().any(|e| matches!(
+            e,
+            FormEffect::ScheduleAsyncValidation { token, .. } if token.validator_id == form_async
+        )),
+        "Manual/Submit/Server errors must not short-circuit form async validation"
+    );
+
+    // Editing `a` to fail sync validation MUST cancel and short-circuit the form async validator.
+    let fx_sync_bad = form.set_field(&a_path, "sync-bad".into());
+    assert!(fx_sync_bad.effects.iter().any(|e| matches!(
+        e,
+        FormEffect::CancelAsyncValidation { token } if token.validator_id == form_async
+    )));
+    assert!(!fx_sync_bad.effects.iter().any(|e| matches!(
+        e,
+        FormEffect::ScheduleAsyncValidation { token, .. } if token.validator_id == form_async
+    )));
+}

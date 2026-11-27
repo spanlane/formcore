@@ -525,6 +525,35 @@ impl CollectionRegistry {
         CapturedCollectionAddressing::from_live(self)
     }
 
+    /// Builds a read-only [`CollectionRegistry`] snapshot containing all baseline collections
+    /// in a single pass so nested `ItemPath`s can resolve against `initial_values`.
+    pub fn baseline_snapshot_registry(&self) -> Self {
+        let mut baseline_collections = BTreeMap::new();
+        for (col_key, state) in &self.collections {
+            if !state.is_baseline {
+                continue;
+            }
+            let ids: Vec<CollectionItemId> = state
+                .baseline_ids
+                .iter()
+                .map(|slot| slot.unwrap_or(CollectionItemId::new(0)))
+                .collect();
+            baseline_collections.insert(
+                col_key.clone(),
+                CollectionState {
+                    live_ids: ids,
+                    baseline_ids: Vec::new(),
+                    is_baseline: true,
+                },
+            );
+        }
+        let mut registry = Self::new();
+        if !baseline_collections.is_empty() {
+            registry.restore_from_snapshot(self.next_item_id, baseline_collections);
+        }
+        registry
+    }
+
     /// Marks `item_id` retired, clears its baseline slot (if any), and prunes all nested
     /// [`CollectionState`] entries under `collection[item_id]`.
     fn retire_item_subtree(
