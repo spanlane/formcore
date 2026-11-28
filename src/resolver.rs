@@ -1,5 +1,6 @@
 //! Unified arbitrary-depth external path resolver failing closed to [`ValidationTarget::Form`].
 
+use alloc::boxed::Box;
 use alloc::collections::BTreeMap;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -152,6 +153,7 @@ struct FieldSchemaNode {
 pub struct ExternalPathSchema {
     fields: BTreeMap<String, FieldSchemaNode>,
     exact_overrides: BTreeMap<Vec<String>, FieldIdentity>,
+    element_collection: Option<Box<ExternalPathSchema>>,
 }
 
 impl ExternalPathSchema {
@@ -278,6 +280,13 @@ impl ExternalPathSchema {
         self
     }
 
+    /// Registers a nested element collection schema for consecutive index segments
+    /// (e.g. `Vec<Vec<T>>` paths such as `matrix[0][1]`).
+    pub fn with_element_collection(mut self, item_schema: ExternalPathSchema) -> Self {
+        self.element_collection = Some(Box::new(item_schema));
+        self
+    }
+
     /// Resolves `segments` step-by-step against `addressing`, failing closed to
     /// [`ValidationTarget::Form`] on any unmapped or out-of-bounds segment.
     pub fn resolve<A: CollectionAddressing>(
@@ -340,16 +349,22 @@ pub fn resolve_external_path<A: CollectionAddressing>(
                 current_schema = node.nested_struct.as_ref();
             }
             ExternalPathSegment::Index(idx) => {
-                let Some(node) = active_node else {
+                let item_schema = if let Some(node) = active_node {
+                    let Some(item_schema) = node.collection_item.as_ref() else {
+                        return ResolvedDiagnosticTarget::unmapped();
+                    };
+                    item_schema
+                } else if let Some(inner_schema) =
+                    current_schema.and_then(|s| s.element_collection.as_deref())
+                {
+                    inner_schema
+                } else {
                     return ResolvedDiagnosticTarget::unresolved(
                         TargetResolutionFailure::UnexpectedIndex {
                             at: FieldIdentity::from_segments(resolved_segments),
                             index: *idx,
                         },
                     );
-                };
-                let Some(item_schema) = node.collection_item.as_ref() else {
-                    return ResolvedDiagnosticTarget::unmapped();
                 };
                 let collection_id = FieldIdentity::from_segments(resolved_segments.clone());
                 let Some(len) = addressing.collection_len(&collection_id) else {
@@ -455,4 +470,116 @@ pub fn parse_external_path_string(raw: &str) -> Option<Vec<OwnedExternalPathSegm
     }
 
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::FormCore;
+    use crate::path::FieldPath;
+
+    #[derive(Clone, Debug, Default, PartialEq)]
+    struct MatrixForm {
+        matrix: Vec<Vec<i32>>,
+    }
+
+    fn matrix_path() -> FieldPath<MatrixForm, Vec<Vec<i32>>> {
+        FieldPath::direct("matrix", "matrix", |m| &m.matrix, |m| &mut m.matrix)
+    }
+
+    #[test]
+    fn consecutive_index_resolves_with_element_collection_and_fails_closed_without() {
+        let mut form = FormCore::new(MatrixForm {
+            matrix: alloc::vec![alloc::vec![10, 20], alloc::vec![30]],
+        });
+        let mpath = matrix_path();
+        let row_ids = form.track_collection(&mpath).expect("track outer matrix");
+        let row0_path = mpath.item(row_ids[0]);
+        let row0_col_ids = form.track_collection(&row0_path).expect("track row 0");
+        assert_eq!(row0_col_ids.len(), 2);
+
+        // Append into nested Vec<Vec<i32>> via ItemPath<M, Vec<i32>> as CollectionPath.
+        let (appended_col_id, _) = form
+            .collection_append(&row0_path, 99)
+            .expect("append inner col");
+        let updated_cols = form
+            .collection_ids(&row0_path)
+            .expect("updated row0 col ids")
+            .to_vec();
+        assert_eq!(
+            updated_cols,
+            alloc::vec![row0_col_ids[0], row0_col_ids[1], appended_col_id]
+        );
+        assert_eq!(form.item_value(&row0_path.item(appended_col_id)), Some(&99));
+
+        let segments = [
+            ExternalPathSegment::Field("matrix"),
+            ExternalPathSegment::Index(0),
+            ExternalPathSegment::Index(1),
+        ];
+
+        // Registered element_collection resolves matrix[0][1] -> [Field("matrix"), Item(row0), Item(col1)].
+        let schema = ExternalPathSchema::new().with_collection(
+            "matrix",
+            ExternalPathSchema::new().with_element_collection(ExternalPathSchema::new()),
+        );
+        let resolved = schema.resolve(&segments, form.collections());
+        assert_eq!(
+            resolved,
+            ResolvedDiagnosticTarget {
+                target: ValidationTarget::Field(FieldIdentity::from_segments(alloc::vec![
+                    IdentitySegment::Field(FieldKey::Static("matrix")),
+                    IdentitySegment::Item(row_ids[0]),
+                    IdentitySegment::Item(row0_col_ids[1]),
+                ])),
+                provenance: DiagnosticRouteProvenance::ResolvedCollectionTarget,
+            }
+        );
+
+        // Out-of-bounds on inner collection fails closed to Form with IndexOutOfBounds.
+        let oob = schema.resolve(
+            &[
+                ExternalPathSegment::Field("matrix"),
+                ExternalPathSegment::Index(0),
+                ExternalPathSegment::Index(9),
+            ],
+            form.collections(),
+        );
+        assert_eq!(
+            oob,
+            ResolvedDiagnosticTarget::unresolved(TargetResolutionFailure::IndexOutOfBounds {
+                collection: row0_path.identity().clone(),
+                index: 9,
+                len: 3,
+            })
+        );
+
+        // Untracked inner collection (row 1 not tracked) fails closed to Form with UntrackedCollection.
+        let untracked = schema.resolve(
+            &[
+                ExternalPathSegment::Field("matrix"),
+                ExternalPathSegment::Index(1),
+                ExternalPathSegment::Index(0),
+            ],
+            form.collections(),
+        );
+        assert_eq!(
+            untracked,
+            ResolvedDiagnosticTarget::unresolved(TargetResolutionFailure::UntrackedCollection {
+                collection: mpath.item(row_ids[1]).identity().clone(),
+            })
+        );
+
+        // Unregistered element_collection fails closed with UnexpectedIndex.
+        let strict_schema =
+            ExternalPathSchema::new().with_collection("matrix", ExternalPathSchema::new());
+        let rejected = strict_schema.resolve(&segments, form.collections());
+        assert_eq!(
+            rejected,
+            ResolvedDiagnosticTarget::unresolved(TargetResolutionFailure::UnexpectedIndex {
+                at: row0_path.identity().clone(),
+                index: 1,
+            })
+        );
+    }
 }

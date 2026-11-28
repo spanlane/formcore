@@ -62,12 +62,23 @@ pub enum SubmitBlocker {
 
 /// Structured errors returned by a rejected submit handler or server endpoint.
 #[derive(Clone, Debug, Eq, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(
+    feature = "serde",
+    serde(bound(
+        serialize = "E: serde::Serialize",
+        deserialize = "E: serde::Deserialize<'de>"
+    ))
+)]
 pub struct SubmitErrors<E = String> {
     /// Form-level errors.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub form_errors: Vec<E>,
     /// Typed field-targeted errors keyed by [`FieldIdentity`].
+    #[cfg_attr(feature = "serde", serde(default))]
     pub field_errors: Vec<(FieldIdentity, E)>,
     /// External path string errors (e.g., `"items[0].title"`) resolved against submission-start addressing.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub external_path_errors: Vec<(String, E)>,
 }
 

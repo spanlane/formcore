@@ -9,6 +9,7 @@
 extern crate alloc;
 
 pub mod core;
+pub mod debounce;
 pub mod draft;
 pub mod effects;
 pub mod identity;
@@ -21,6 +22,7 @@ pub mod submission;
 pub mod validation;
 
 pub use crate::core::FormCore;
+pub use crate::debounce::DebounceQueue;
 pub use crate::draft::{AnyDraft, RawDraftEntry, RawDraftValue};
 pub use crate::effects::{AsyncValidationToken, DirtySet, FieldDirtyFlags, FormEffect, FormEffects};
 pub use crate::identity::{CollectionItemId, FieldIdentity, FieldKey, IdentitySegment};
