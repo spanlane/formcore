@@ -1,0 +1,19 @@
+[package]
+name = "formcore-validator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Renderer-agnostic validator 0.21 adapter for formcore with deterministic error ordering, __all__ schema routing, Vec<Vec<T>> _tmp_validator normalization, and ValidateArgs support."
+keywords = ["form", "validation", "validator", "headless"]
+categories = ["gui", "web-programming", "data-structures"]
+
+[dependencies]
+formcore = { path = "../..", version = "0.1.0" }
+serde_json = "1.0"
+validator = { version = "0.21", default-features = false }
+
+[dev-dependencies]
+formcore-derive = { path = "../formcore-derive" }
+validator = { version = "0.21", features = ["derive"] }
