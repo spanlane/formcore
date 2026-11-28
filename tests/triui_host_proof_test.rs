@@ -5,9 +5,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use formcore::{
-    DebounceQueue, DirtySet, ErrorSource, FieldDirtyFlags, FieldIdentity, Form, FormCore,
-    FormEffect, FormEffects, SubmissionOutcome, SubmissionSnapshot, SubmitDecision, SubmitIntent,
-    ValidationTarget, ValidationTrigger,
+    DebounceQueue, DirtySet, ErrorSource, FieldDirtyFlags, FieldIdentity, FieldPath, Form,
+    FormCore, FormEffect, FormEffects, ItemPath, RawDraftValue, SubmissionOutcome,
+    SubmissionSnapshot, SubmitDecision, SubmitIntent, ValidationTarget, ValidationTrigger,
 };
 use formcore_derive::Form;
 
@@ -30,6 +30,9 @@ fn assert_send_sync<T: Send + Sync>() {}
 fn static_send_sync_bounds_on_cross_thread_types() {
     assert_send_sync::<DebounceQueue>();
     assert_send_sync::<FieldIdentity>();
+    assert_send_sync::<FieldPath<OrderForm, String>>();
+    assert_send_sync::<ItemPath<OrderForm, LineItem>>();
+    assert_send_sync::<RawDraftValue>();
     assert_send_sync::<DirtySet>();
     assert_send_sync::<FormEffect>();
     assert_send_sync::<SubmissionSnapshot<OrderForm>>();
