@@ -4,6 +4,7 @@ members = [
     "crates/formcore-derive",
     "crates/formcore-garde",
     "crates/formcore-validator",
+    "crates/formcore-vld",
 ]
 resolver = "2"
 

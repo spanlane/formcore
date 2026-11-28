@@ -1,0 +1,21 @@
+[package]
+name = "formcore-vld"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Renderer-agnostic, WASM-compatible vld 0.9 validation adapter for formcore with direct PathSegment routing, VldSchema/VldParse entrypoints, and VldServerError bridges."
+keywords = ["form", "validation", "vld", "headless", "wasm"]
+categories = ["gui", "web-programming", "data-structures"]
+
+[dependencies]
+formcore = { path = "../..", version = "0.1.0" }
+vld = { version = "0.9", default-features = false }
+serde = { version = "1.0", default-features = false, features = ["std"] }
+serde_json = "1.0"
+
+[dev-dependencies]
+formcore-derive = { path = "../formcore-derive" }
+serde = { version = "1.0", features = ["derive"] }
+vld = { version = "0.9", features = ["derive"] }
