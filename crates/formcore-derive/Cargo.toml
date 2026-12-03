@@ -4,8 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/formcore-derive"
 authors.workspace = true
 description = "Procedural #[derive(Form)] macro for formcore with generic struct, raw identifier, 8 serde rename_all rules, and no_std support."
+readme = "../../README.md"
+keywords = ["form", "derive", "macro", "validation", "no-std"]
+categories = ["gui", "web-programming", "data-structures", "no-std"]
 
 [lib]
 proc-macro = true

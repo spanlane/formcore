@@ -4,8 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/formcore-vld"
 authors.workspace = true
 description = "Renderer-agnostic, WASM-compatible vld 0.9 validation adapter for formcore with direct PathSegment routing, VldSchema/VldParse entrypoints, and VldServerError bridges."
+readme = "../../README.md"
 keywords = ["form", "validation", "vld", "headless", "wasm"]
 categories = ["gui", "web-programming", "data-structures"]
 

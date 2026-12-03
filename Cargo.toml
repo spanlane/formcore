@@ -13,6 +13,7 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/techton7/formcore"
+homepage = "https://github.com/techton7/formcore"
 authors = ["Techton <contact@techton.io>"]
 
 [profile.dev]
@@ -28,11 +29,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/formcore"
 authors.workspace = true
 description = "Pure Rust, UI- and runtime-agnostic headless form state machine, typed field paths, raw draft parse blockers, and validation engine."
 readme = "README.md"
 keywords = ["form", "validation", "headless", "no-std", "state-machine"]
 categories = ["gui", "web-programming", "data-structures", "no-std"]
+exclude = [
+    "AGENTS.md",
+    ".github/**",
+    "release-plz.toml",
+]
 autotests = false
 
 [features]

@@ -4,8 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/formcore-validator"
 authors.workspace = true
 description = "Renderer-agnostic validator 0.21 adapter for formcore with deterministic error ordering, __all__ schema routing, Vec<Vec<T>> _tmp_validator normalization, and ValidateArgs support."
+readme = "../../README.md"
 keywords = ["form", "validation", "validator", "headless"]
 categories = ["gui", "web-programming", "data-structures"]
 

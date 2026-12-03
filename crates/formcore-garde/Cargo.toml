@@ -4,8 +4,13 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+documentation = "https://docs.rs/formcore-garde"
 authors.workspace = true
 description = "Renderer-agnostic garde 0.23 validation adapter for formcore with NoKey normalization, structural Path::eq soundness, and arbitrary-depth collection resolution."
+readme = "../../README.md"
+keywords = ["form", "validation", "garde", "headless"]
+categories = ["gui", "web-programming", "data-structures"]
 
 [dependencies]
 formcore = { path = "../..", version = "0.1.0" }
