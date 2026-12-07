@@ -12,8 +12,8 @@ resolver = "2"
 version = "0.1.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/techton7/formcore"
-homepage = "https://github.com/techton7/formcore"
+repository = "https://github.com/spanlane/formcore"
+homepage = "https://github.com/spanlane/formcore"
 authors = ["Techton <contact@techton.io>"]
 
 [profile.dev]

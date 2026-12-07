@@ -4,7 +4,7 @@
 
 [![Crates.io](https://img.shields.io/crates/v/formcore.svg)](https://crates.io/crates/formcore)
 [![docs.rs](https://docs.rs/formcore/badge.svg)](https://docs.rs/formcore)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/techton7/formcore/blob/main/LICENSE-MIT)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/spanlane/formcore/blob/main/LICENSE-MIT)
 
 ## Overview
 
@@ -78,13 +78,13 @@ assert!(form.can_submit());
 
 ## Related Crates
 
-- [`formoxus`](https://github.com/techton7/formoxus) — Headless Dioxus (`0.8.0-alpha.4`) form management facade powered by `formcore`.
+- [`formoxus`](https://github.com/spanlane/formoxus) — Headless Dioxus (`0.8.0-alpha.4`) form management facade powered by `formcore`.
 
 ## License
 
 Dual-licensed under either of:
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/techton7/formcore/blob/main/LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](https://github.com/techton7/formcore/blob/main/LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/spanlane/formcore/blob/main/LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](https://github.com/spanlane/formcore/blob/main/LICENSE-MIT))
 
 at your option.
